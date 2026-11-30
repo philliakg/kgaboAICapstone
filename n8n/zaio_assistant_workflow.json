@@ -1,0 +1,132 @@
+{
+  "name": "ZAIO Knowledge Assistant",
+  "nodes": [
+    {
+      "parameters": {
+        "public": true,
+        "initialMessages": "Hi! Ask me anything about the ZAIO Student Handbook or the ZAIO website.",
+        "options": {
+          "title": "ZAIO Knowledge Assistant",
+          "subtitle": "Answers from the Student Handbook and www.zaio.io",
+          "responseMode": "lastNode"
+        }
+      },
+      "id": "5b0f6a8e-1c1a-4d6e-9a43-2f6f2b1c0a01",
+      "name": "When chat message received",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/ask",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ question: $json.chatInput }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 120000
+        }
+      },
+      "id": "5b0f6a8e-1c1a-4d6e-9a43-2f6f2b1c0a02",
+      "name": "Ask RAG API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5b0f6a8e-1c1a-4d6e-9a43-2f6f2b1c0a10",
+              "name": "output",
+              "value": "={{ $json.answer ? $json.answer + '\\n\\nSource: ' + $json.source : 'Sorry, something went wrong: ' + ($json.error || 'no answer from the API') }}",
+              "type": "string"
+            },
+            {
+              "id": "5b0f6a8e-1c1a-4d6e-9a43-2f6f2b1c0a11",
+              "name": "question",
+              "value": "={{ $('When chat message received').item.json.chatInput }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5b0f6a8e-1c1a-4d6e-9a43-2f6f2b1c0a03",
+      "name": "Format Reply",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://discord.com/api/webhooks/PASTE_YOUR_WEBHOOK_HERE",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: '**Question:** ' + $('When chat message received').item.json.chatInput + '\\n**Answer:** ' + $json.answer + '\\n**Source:** ' + $json.source }) }}",
+        "options": {}
+      },
+      "id": "5b0f6a8e-1c1a-4d6e-9a43-2f6f2b1c0a04",
+      "name": "Send to Discord (optional)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        -200
+      ],
+      "disabled": true
+    }
+  ],
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Ask RAG API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask RAG API": {
+      "main": [
+        [
+          {
+            "node": "Send to Discord (optional)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Format Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
